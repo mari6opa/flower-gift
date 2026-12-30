@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>CodeRose — Подарок</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: #090a0f;
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      flex: 1;
+    }
+    .message {
+      text-align: center;
+      font-size: 16px;
+      color: #e0e0e0;
+      margin-bottom: 12px;
+      opacity: 0;
+      transition: opacity 1.5s ease;
+      text-shadow: 0 0 10px rgba(255, 182, 193, 0.5);
+    }
+    .message.visible { opacity: 1; }
+    .code-window {
+      background: #14161f;
+      border-top: 1px solid #2a2d3d;
+      border-radius: 14px 14px 0 0;
+      padding: 12px 16px;
+      height: 165px;
+      font-family: "Courier New", Courier, monospace;
+      font-size: 12px;
+      line-height: 1.4;
+      color: #a9b7c6;
+      overflow: hidden;
+      box-shadow: 0 -4px 20px rgba(0,0,0,0.6);
+    }
+    .code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #232634;
+      font-size: 11px;
+      color: #6c738a;
+    }
+    .dots { display: flex; gap: 5px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; }
+    .dot.red { background: #ff5f56; }
+    .dot.yellow { background: #ffbd2e; }
+    .dot.green { background: #27c93f; }
+    .code-content { white-space: pre; }
+  </style>
+</head>
+<body>
+
+  <canvas id="scene"></canvas>
+  <div id="wishText" class="message">Нежность в каждом символе.</div>
+
+  <div class="code-window">
+    <div class="code-header">
+      <div class="dots">
+        <span class="dot red"></span>
+        <span class="dot yellow"></span>
+        <span class="dot green"></span>
+      </div>
+      <span>lilies_gift.js — код</span>
+      <span>CodeRose</span>
+    </div>
+    <div id="codeBox" class="code-content"></div>
+  </div>
+
+  <script>
+    if (window.Telegram && window.Telegram.WebApp) {
+      window.Telegram.WebApp.ready();
+      window.Telegram.WebApp.expand();
+    }
+
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+    let width, height;
+
+    function resize() {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight - 195;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const letters = "СИЯЮЩИЕЛИЛИИ";
+    const points = [];
+
+    for (let s = 0; s < 5; s++) {
+      const offsetX = (s - 2) * 14;
+      const offsetZ = ((s % 2) - 0.5) * 14;
+      for (let y = -130; y <= 30; y += 6) {
+        points.push({
+          x: offsetX * (1 + (y + 130) / 250),
+          y: y,
+          z: offsetZ * (1 + (y + 130) / 250),
+          color: '#4caf50',
+          vx: (Math.random() - 0.5) * 3,
+          vy: (Math.random() - 0.5) * 3 - 1,
+          vz: (Math.random() - 0.5) * 3,
+          char: letters[Math.floor(Math.random() * letters.length)]
+        });
+      }
+    }
+
+    const flowerCenters = [
+      { x: 0, y: 55, z: 0, color: '#ffb7b2' },
+      { x: -38, y: 40, z: 22, color: '#ffdac1' },
+      { x: 38, y: 42, z: 18, color: '#ff9aa2' },
+      { x: -22, y: 48, z: -32, color: '#e2f0cb' },
+      { x: 26, y: 45, z: -28, color: '#ffccd5' }
+    ];
+
+    flowerCenters.forEach(center => {
+      for (let p = 0; p < 6; p++) {
+        const petalAngle = (p / 6) * Math.PI * 2;
+        for (let r = 4; r <= 34; r += 4.5) {
+          for (let w = -1; w <= 1; w += 0.5) {
+            const spread = Math.sin((r / 34) * Math.PI) * 10 * w;
+            const px = center.x + Math.cos(petalAngle) * r - Math.sin(petalAngle) * spread;
+            const pz = center.z + Math.sin(petalAngle) * r + Math.cos(petalAngle) * spread;
+            const py = center.y + Math.sin((r / 34) * Math.PI * 0.75) * 24;
+            points.push({
+              x: px, y: py, z: pz,
+              color: r < 10 ? '#fff59d' : center.color,
+              vx: (Math.random() - 0.5) * 4.5,
+              vy: (Math.random() - 0.5) * 4.5 - 1.5,
+              vz: (Math.random() - 0.5) * 4.5,
+              char: letters[Math.floor(Math.random() * letters.length)]
+            });
+          }
+        }
+      }
+    });
+
+    const rawCode = [
+      'const bouquet = await load("glowing_lilies.bin");',
+      'const wish = "Пусть сегодняшний день станет теплее.";',
+      'const letters = [... "СИЯЮЩИЕ ЛИЛИИ"];',
+      'const camera = { distance: 14, pitch: 0.25 };',
+      '',
+      'function openPetal(point, t) {',
+      '  const { start, end, anchor, position } = point;',
+      '  const bloom = smoothstep(start, end, t);',
+      '  return mix(anchor, position, bloom);',
+      '}',
+      '',
+      'function drawLily(time) {',
+      '  const angle = time * 0.445;',
+      '  const growth = smoothstep(0, 3.5, time);',
+      '  for (const point of bouquet.points) {',
+      '    const bud = openPetal(point, growth);',
+      '    drawGlyph(letter, screen, ink);',
+      '  }',
+      '}'
+    ];
+
+    const codeBox = document.getElementById('codeBox');
+    let lineIdx = 0;
+    setInterval(() => {
+      if (lineIdx < rawCode.length) {
+        const line = document.createElement('div');
+        line.textContent = `${lineIdx + 1}  ${rawCode[lineIdx]}`;
+        codeBox.appendChild(line);
+        if (codeBox.children.length > 7) {
+          codeBox.removeChild(codeBox.firstChild);
+        }
+        lineIdx++;
+      }
+    }, 350);
+
+    let startTime = performance.now();
+    function render(now) {
+      const elapsed = (now - startTime) / 1000;
+      ctx.fillStyle = 'rgba(9, 10, 15, 0.35)';
+      ctx.fillRect(0, 0, width, height);
+
+      if (elapsed > 2.5 && elapsed < 10) {
+        document.getElementById('wishText').classList.add('visible');
+      }
+
+      const growth = Math.min(1, elapsed / 2.5);
+      const scatter = elapsed > 9 ? (elapsed - 9) * 28 : 0;
+      const angle = elapsed * 0.6;
+      const cosA = Math.cos(angle);
+      const sinA = Math.sin(angle);
+
+      ctx.font = 'bold 11px monospace';
+      ctx.textAlign = 'center';
+
+      points.forEach(pt => {
+        let x = pt.x * growth + pt.vx * scatter;
+        let y = (pt.y + 130) * growth - 130 + pt.vy * scatter;
+        let z = pt.z * growth + pt.vz * scatter;
+
+        const rx = x * cosA - z * sinA;
+        const rz = z * cosA + x * sinA;
+
+        const fov = 320;
+        const scale = fov / (fov + rz + 220);
+        const screenX = width / 2 + rx * scale;
+        const screenY = height / 2 - y * scale + 20;
+
+        const alpha = Math.max(0, 1 - scatter / 140);
+        if (alpha > 0.02 && scale > 0) {
+          ctx.globalAlpha = alpha * Math.min(1, scale);
+          ctx.fillStyle = pt.color;
+          ctx.fillText(pt.char, screenX, screenY);
+        }
+      });
+
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(render);
+    }
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
