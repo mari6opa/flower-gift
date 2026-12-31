@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>CodeRose — Подарок</title>
+  <title>Для тебя — 3D Роза</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background-color: #090a0f;
+      background-color: #050507;
       color: #ffffff;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       overflow: hidden;
@@ -15,56 +16,63 @@
       flex-direction: column;
       height: 100vh;
     }
+    .top-title {
+      text-align: center;
+      font-size: 22px;
+      letter-spacing: 2.5px;
+      color: #f5f5f7;
+      padding-top: 14px;
+      font-weight: 400;
+      text-shadow: 0 0 12px rgba(255, 110, 145, 0.55);
+      z-index: 2;
+      opacity: 0;
+      transition: opacity 1.2s ease;
+    }
+    .top-title.visible {
+      opacity: 1;
+    }
     canvas {
       display: block;
       width: 100%;
       flex: 1;
     }
-    .message {
-      text-align: center;
-      font-size: 16px;
-      color: #e0e0e0;
-      margin-bottom: 12px;
-      opacity: 0;
-      transition: opacity 1.5s ease;
-      text-shadow: 0 0 10px rgba(255, 182, 193, 0.5);
-    }
-    .message.visible { opacity: 1; }
     .code-window {
-      background: #14161f;
-      border-top: 1px solid #2a2d3d;
-      border-radius: 14px 14px 0 0;
+      background: #0d0e12;
+      border-top: 1px solid #1f222b;
       padding: 12px 16px;
-      height: 165px;
+      height: 155px;
       font-family: "Courier New", Courier, monospace;
       font-size: 12px;
-      line-height: 1.4;
+      line-height: 1.45;
       color: #a9b7c6;
       overflow: hidden;
-      box-shadow: 0 -4px 20px rgba(0,0,0,0.6);
+      z-index: 2;
     }
     .code-header {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      gap: 10px;
       margin-bottom: 8px;
-      padding-bottom: 6px;
-      border-bottom: 1px solid #232634;
-      font-size: 11px;
-      color: #6c738a;
+      font-size: 12px;
+      color: #7d8597;
     }
-    .dots { display: flex; gap: 5px; }
-    .dot { width: 9px; height: 9px; border-radius: 50%; }
+    .dots { display: flex; gap: 6px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
     .dot.red { background: #ff5f56; }
     .dot.yellow { background: #ffbd2e; }
     .dot.green { background: #27c93f; }
     .code-content { white-space: pre; }
+    .ln { color: #4b5263; margin-right: 12px; user-select: none; }
+    .kw { color: #c678dd; }
+    .fn { color: #61afef; }
+    .str { color: #98c379; }
+    .num { color: #d19a66; }
   </style>
 </head>
 <body>
 
+  <div id="topTitle" class="top-title">для тебя</div>
   <canvas id="scene"></canvas>
-  <div id="wishText" class="message">Нежность в каждом символе.</div>
 
   <div class="code-window">
     <div class="code-header">
@@ -73,8 +81,7 @@
         <span class="dot yellow"></span>
         <span class="dot green"></span>
       </div>
-      <span>lilies_gift.js — код</span>
-      <span>CodeRose</span>
+      <span>bloom.py — main()</span>
     </div>
     <div id="codeBox" class="code-content"></div>
   </div>
@@ -87,144 +94,285 @@
 
     const canvas = document.getElementById('scene');
     const ctx = canvas.getContext('2d');
+    const dpr = Math.min(window.devicePixelRatio || 2, 3);
     let width, height;
 
+    const cellW = 5.0;
+    const cellH = 8.0;
+
     function resize() {
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight - 195;
+      width = window.innerWidth;
+      height = window.innerHeight - 200;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      canvas.style.width = width + 'px';
+      canvas.style.height = height + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     window.addEventListener('resize', resize);
     resize();
 
-    const letters = "СИЯЮЩИЕЛИЛИИ";
+    const WORD = "для*тебя*";
+
+    // Генерация крупной, выразительной розы с четкими чашеобразными лепестками, сердцевиной и зеленым стеблем
     const points = [];
+    const scaleBase = Math.min(width, height) * 0.68; // Увеличен размер бутона почти на весь экран
 
-    for (let s = 0; s < 5; s++) {
-      const offsetX = (s - 2) * 14;
-      const offsetZ = ((s % 2) - 0.5) * 14;
-      for (let y = -130; y <= 30; y += 6) {
-        points.push({
-          x: offsetX * (1 + (y + 130) / 250),
-          y: y,
-          z: offsetZ * (1 + (y + 130) / 250),
-          color: '#4caf50',
-          vx: (Math.random() - 0.5) * 3,
-          vy: (Math.random() - 0.5) * 3 - 1,
-          vz: (Math.random() - 0.5) * 3,
-          char: letters[Math.floor(Math.random() * letters.length)]
-        });
-      }
-    }
+    // 1. Бутон розы из 6 ярусов отчетливых лепестков (от плотной сердцевины к широким внешним лепесткам)
+    const layers = 6;
+    for (let l = 0; l < layers; l++) {
+      const petalsInLayer = l === 0 ? 3 : (l < 3 ? 5 : 6);
+      const layerProgress = l / (layers - 1); // 0 = центр, 1 = внешние лепестки
+      const layerTwist = l * 0.55;
 
-    const flowerCenters = [
-      { x: 0, y: 55, z: 0, color: '#ffb7b2' },
-      { x: -38, y: 40, z: 22, color: '#ffdac1' },
-      { x: 38, y: 42, z: 18, color: '#ff9aa2' },
-      { x: -22, y: 48, z: -32, color: '#e2f0cb' },
-      { x: 26, y: 45, z: -28, color: '#ffccd5' }
-    ];
+      for (let p = 0; p < petalsInLayer; p++) {
+        const baseAngle = (p / petalsInLayer) * Math.PI * 2 + layerTwist;
 
-    flowerCenters.forEach(center => {
-      for (let p = 0; p < 6; p++) {
-        const petalAngle = (p / 6) * Math.PI * 2;
-        for (let r = 4; r <= 34; r += 4.5) {
-          for (let w = -1; w <= 1; w += 0.5) {
-            const spread = Math.sin((r / 34) * Math.PI) * 10 * w;
-            const px = center.x + Math.cos(petalAngle) * r - Math.sin(petalAngle) * spread;
-            const pz = center.z + Math.sin(petalAngle) * r + Math.cos(petalAngle) * spread;
-            const py = center.y + Math.sin((r / 34) * Math.PI * 0.75) * 24;
+        // Сетка внутри каждого отдельного лепестка (u = ширина от -1 до 1, v = высота от 0 у основания до 1 на верхнем крае)
+        const stepsU = 34;
+        const stepsV = 42;
+
+        for (let iu = 0; iu <= stepsU; iu++) {
+          const u = (iu / stepsU) * 2 - 1; // -1 .. 1
+          for (let iv = 0; iv <= stepsV; iv++) {
+            const v = iv / stepsV; // 0 .. 1
+
+            // Сердцевидная/округлая форма лепестка розы: узкая у основания и широкая сверху
+            const petalWidthProfile = Math.sin(Math.pow(v, 0.72) * Math.PI) * (0.55 + 0.55 * layerProgress);
+            const angularSpread = u * petalWidthProfile * (0.52 + 0.25 * layerProgress);
+
+            // Глубокая чашеобразная вогнутость лепестка (чтобы лепестки не сливались в шар)
+            const cupDepth = (1 - u * u) * Math.sin(v * Math.PI) * (0.14 + 0.08 * layerProgress);
+
+            // Отогнутый верхний край лепестка (характерный завиток розы)
+            const topCurl = v > 0.78 ? Math.pow((v - 0.78) / 0.22, 2) * (0.12 + 0.16 * layerProgress) : 0;
+
+            // Наклон лепестка наружу (чем дальше от центра, тем сильнее раскрыт лепесток)
+            const openTiltOpen = (0.18 + layerProgress * 0.78) * Math.pow(v, 0.85) + topCurl - cupDepth;
+            const radiusAtV = (0.10 + layerProgress * 0.26) + Math.sin(v * Math.PI * 0.65) * openTiltOpen * 0.68;
+
+            // Высота точки лепестка (верхний край волнистый)
+            const waveTop = Math.cos(u * Math.PI * 0.5) * 0.12;
+            const heightAtV = (v * (0.68 - layerProgress * 0.14) + waveTop * v) - 0.12;
+
+            // Определяем кромку лепестка и глубокую тень у основания
+            const isTopEdge = v > 0.91 || Math.abs(u) > 0.90;
+            const isBaseShadow = v < 0.28;
+
             points.push({
-              x: px, y: py, z: pz,
-              color: r < 10 ? '#fff59d' : center.color,
-              vx: (Math.random() - 0.5) * 4.5,
-              vy: (Math.random() - 0.5) * 4.5 - 1.5,
-              vz: (Math.random() - 0.5) * 4.5,
-              char: letters[Math.floor(Math.random() * letters.length)]
+              type: 'petal',
+              layerProgress,
+              baseAngle,
+              angularSpread,
+              radiusAtV,
+              heightAtV,
+              v,
+              u,
+              isTopEdge,
+              isBaseShadow
             });
           }
         }
       }
-    });
+    }
 
-    const rawCode = [
-      'const bouquet = await load("glowing_lilies.bin");',
-      'const wish = "Пусть сегодняшний день станет теплее.";',
-      'const letters = [... "СИЯЮЩИЕ ЛИЛИИ"];',
-      'const camera = { distance: 14, pitch: 0.25 };',
-      '',
-      'function openPetal(point, t) {',
-      '  const { start, end, anchor, position } = point;',
-      '  const bloom = smoothstep(start, end, t);',
-      '  return mix(anchor, position, bloom);',
-      '}',
-      '',
-      'function drawLily(time) {',
-      '  const angle = time * 0.445;',
-      '  const growth = smoothstep(0, 3.5, time);',
-      '  for (const point of bouquet.points) {',
-      '    const bud = openPetal(point, growth);',
-      '    drawGlyph(letter, screen, ink);',
-      '  }',
-      '}'
+    // 2. Чашелистики и стебель под бутоном для мгновенной узнаваемости цветка
+    for (let s = 0; s < 5; s++) {
+      const sepalAngle = (s / 5) * Math.PI * 2 + 0.3;
+      for (let t = 0; t <= 24; t++) {
+        const frac = t / 24;
+        const wSpan = (1 - frac) * 0.18;
+        for (let uw = -4; uw <= 4; uw++) {
+          const uFrac = uw / 4;
+          points.push({
+            type: 'green',
+            angle: sepalAngle + uFrac * wSpan,
+            rad: 0.14 + frac * 0.34,
+            yPos: -0.14 - Math.sin(frac * Math.PI * 0.7) * 0.08 - frac * 0.06,
+            isEdge: Math.abs(uFrac) > 0.75 || frac > 0.85
+          });
+        }
+      }
+    }
+
+    // Стебель вниз от чашелистиков
+    for (let sy = 0; sy <= 45; sy++) {
+      const frac = sy / 45;
+      const yPos = -0.15 - frac * 0.42;
+      const curveX = Math.sin(frac * Math.PI) * 0.04;
+      for (let a = 0; a < 14; a++) {
+        const ang = (a / 14) * Math.PI * 2;
+        points.push({
+          type: 'green',
+          angle: ang,
+          rad: 0.032,
+          offsetX: curveX,
+          yPos,
+          isEdge: false
+        });
+      }
+    }
+
+    // Декоративный код в нижней панели
+    const codeLines = [
+      '<span class="ln">25</span><span class="kw">def</span> <span class="fn">bloom_rose</span>(petals, t):',
+      '<span class="ln">26</span>  <span class="kw">for</span> layer <span class="kw">in</span> petals.layers:',
+      '<span class="ln">27</span>    layer.<span class="fn">unfold</span>(ease_out(t))',
+      '<span class="ln">28</span>  ch = WORD[(x + y * <span class="num">3</span>) % <span class="fn">len</span>(WORD)]',
+      '<span class="ln">29</span>  screen.<span class="fn">put</span>(x, y, ch, <span class="fn">shade</span>(zbuf))',
+      '<span class="ln">30</span>  screen.<span class="fn">highlight_rims</span>(strength=<span class="num">0.85</span>)',
+      '<span class="ln">31</span>',
+      '<span class="ln">32</span><span class="kw">while</span> <span class="num">True</span>:',
+      '<span class="ln">33</span>  rose.<span class="fn">rotate</span>(yaw += <span class="num">0.014</span>)',
+      '<span class="ln">34</span>  screen.<span class="fn">render</span>()'
     ];
 
     const codeBox = document.getElementById('codeBox');
     let lineIdx = 0;
-    setInterval(() => {
-      if (lineIdx < rawCode.length) {
-        const line = document.createElement('div');
-        line.textContent = `${lineIdx + 1}  ${rawCode[lineIdx]}`;
-        codeBox.appendChild(line);
-        if (codeBox.children.length > 7) {
-          codeBox.removeChild(codeBox.firstChild);
-        }
-        lineIdx++;
+    function pushCodeLine() {
+      const div = document.createElement('div');
+      div.innerHTML = codeLines[lineIdx % codeLines.length];
+      codeBox.appendChild(div);
+      if (codeBox.children.length > 6) {
+        codeBox.removeChild(codeBox.firstChild);
       }
-    }, 350);
+      lineIdx++;
+    }
+    for (let k = 0; k < 5; k++) pushCodeLine();
+    setInterval(pushCodeLine, 850);
 
     let startTime = performance.now();
+
+    function easeOutCubic(x) {
+      return 1 - Math.pow(1 - x, 3);
+    }
+
     function render(now) {
       const elapsed = (now - startTime) / 1000;
-      ctx.fillStyle = 'rgba(9, 10, 15, 0.35)';
+      ctx.fillStyle = '#050507';
       ctx.fillRect(0, 0, width, height);
 
-      if (elapsed > 2.5 && elapsed < 10) {
-        document.getElementById('wishText').classList.add('visible');
+      if (elapsed > 1.0) {
+        document.getElementById('topTitle').classList.add('visible');
       }
 
-      const growth = Math.min(1, elapsed / 2.5);
-      const scatter = elapsed > 9 ? (elapsed - 9) * 28 : 0;
-      const angle = elapsed * 0.6;
-      const cosA = Math.cos(angle);
-      const sinA = Math.sin(angle);
+      const cols = Math.floor(width / cellW);
+      const rows = Math.floor(height / cellH);
+      const size = cols * rows;
 
-      ctx.font = 'bold 11px monospace';
-      ctx.textAlign = 'center';
+      const zbuf = new Float32Array(size).fill(-9999);
+      const colorBuf = new Array(size).fill(null);
 
-      points.forEach(pt => {
-        let x = pt.x * growth + pt.vx * scatter;
-        let y = (pt.y + 130) * growth - 130 + pt.vy * scatter;
-        let z = pt.z * growth + pt.vz * scatter;
+      // Плавное расцветание за 4 секунды + легкое дыхание
+      const bloomRaw = Math.min(1, elapsed / 4.0);
+      const bloomProgress = easeOutCubic(bloomRaw);
+      const breathe = elapsed > 4.0 ? Math.sin((elapsed - 4.0) * 1.5) * 0.03 : 0;
 
-        const rx = x * cosA - z * sinA;
-        const rz = z * cosA + x * sinA;
+      // Оптимальный ракурс 3/4, чтобы одновременно видеть и спираль лепестков сверху, и чашу бутона со стеблем сбоку
+      const rotY = elapsed * 0.6;
+      const tiltX = 0.44 + Math.sin(elapsed * 0.45) * 0.1;
 
-        const fov = 320;
-        const scale = fov / (fov + rz + 220);
-        const screenX = width / 2 + rx * scale;
-        const screenY = height / 2 - y * scale + 20;
+      const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+      const cosX = Math.cos(tiltX), sinX = Math.sin(tiltX);
 
-        const alpha = Math.max(0, 1 - scatter / 140);
-        if (alpha > 0.02 && scale > 0) {
-          ctx.globalAlpha = alpha * Math.min(1, scale);
-          ctx.fillStyle = pt.color;
-          ctx.fillText(pt.char, screenX, screenY);
+      for (let i = 0; i < points.length; i++) {
+        const pt = points[i];
+        let x, y, z, colorType, brightness;
+
+        if (pt.type === 'petal') {
+          // Внешние ярусы раскрываются чуть первыми, внутренние следом
+          const localOpen = Math.max(0.08, Math.min(1, bloomProgress * 1.2 - (1 - pt.layerProgress) * 0.2 + breathe));
+
+          // Когда бутон закрыт, лепестки прижаты к центру (маленький радиус, вытянуты вверх)
+          const rad = (0.14 + (pt.radiusAtV - 0.14) * (0.25 + 0.75 * localOpen)) * scaleBase;
+          const yVal = (pt.heightAtV * (1.28 - 0.28 * localOpen)) * scaleBase;
+          const theta = pt.baseAngle + pt.angularSpread * (0.65 + 0.35 * localOpen);
+
+          x = Math.cos(theta) * rad;
+          z = Math.sin(theta) * rad;
+          y = yVal;
+          colorType = 'pink';
+
+          // Сильный контраст: темная глубина между лепестками и яркие светящиеся кромки каждого лепестка
+          let shade = pt.v * 0.62 + pt.layerProgress * 0.18;
+          if (pt.isBaseShadow) shade *= 0.45;
+          if (pt.isTopEdge) shade = Math.min(1.0, shade + 0.38);
+          brightness = Math.max(0.12, Math.min(1.0, shade * (0.55 + 0.45 * bloomProgress)));
+        } else {
+          // Зеленые чашелистики и стебель
+          const grow = Math.min(1, elapsed / 2.2);
+          const rad = pt.rad * scaleBase * (pt.yPos < -0.18 ? 1 : (0.4 + 0.6 * bloomProgress));
+          x = Math.cos(pt.angle) * rad + (pt.offsetX || 0) * scaleBase;
+          z = Math.sin(pt.angle) * rad;
+          y = pt.yPos * scaleBase * grow;
+          colorType = 'green';
+          brightness = pt.isEdge ? 0.85 : 0.55;
         }
-      });
 
-      ctx.globalAlpha = 1;
+        // 3D-вращение
+        const rx = x * cosY - z * sinY;
+        const rz = z * cosY + x * sinY;
+
+        const ry = y * cosX - rz * sinX;
+        const fz = rz * cosX + y * sinX;
+
+        const fov = 420;
+        const depth = fov / (fov + fz + 310);
+        if (depth <= 0) continue;
+
+        const sx = Math.floor((width / 2 + rx * depth) / cellW);
+        const sy = Math.floor((height * 0.46 - ry * depth) / cellH);
+
+        if (sx >= 0 && sx < cols && sy >= 0 && sy < rows) {
+          const idx = sy * cols + sx;
+          if (zbuf[idx] === -9999 || -fz > zbuf[idx]) {
+            zbuf[idx] = -fz;
+            // Дополнительное объемное затенение по глубине Z
+            const depthBoost = Math.max(0.65, Math.min(1.18, (-fz + 140) / 210));
+            colorBuf[idx] = {
+              type: colorType,
+              l: Math.min(1, brightness * depthBoost)
+            };
+          }
+        }
+      }
+
+      ctx.font = '700 7.6px "Menlo", "Courier New", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowBlur = 0;
+
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          const cell = colorBuf[y * cols + x];
+          if (!cell || cell.l <= 0.05) continue;
+
+          const ch = WORD[(x + y * 3) % WORD.length];
+          const l = cell.l;
+
+          if (cell.type === 'pink') {
+            // Контрастная розовая палитра: от глубокого бордового у основания лепестков до ярко-розового/белого на кромках
+            const r = Math.min(255, Math.floor(75 + Math.pow(l, 0.8) * 180));
+            const g = Math.min(255, Math.floor(8 + Math.pow(l, 2.0) * 215));
+            const b = Math.min(255, Math.floor(25 + Math.pow(l, 1.7) * 220));
+            ctx.fillStyle = `rgb(${r},${g},${b})`;
+          } else {
+            // Изумрудно-зеленый оттенок для чашелистиков и стебля
+            const r = Math.min(255, Math.floor(25 + l * 65));
+            const g = Math.min(255, Math.floor(95 + l * 135));
+            const b = Math.min(255, Math.floor(45 + l * 70));
+            ctx.fillStyle = `rgb(${r},${g},${b})`;
+          }
+
+          const px = Math.round(x * cellW + cellW / 2);
+          const py = Math.round(y * cellH + cellH / 2);
+          ctx.fillText(ch, px, py);
+        }
+      }
+
       requestAnimationFrame(render);
     }
+
     requestAnimationFrame(render);
   </script>
 </body>
